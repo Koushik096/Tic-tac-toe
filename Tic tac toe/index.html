@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tic Tac Toe</title>
+  <style>
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+      color: white;
+    }
+    .container {
+      text-align: center;
+    }
+    h1 {
+      font-size: 2.5em;
+      margin-bottom: 15px;
+      color: #ffdd57;
+      text-shadow: 2px 2px #000;
+    }
+    .buttons {
+      margin-bottom: 15px;
+    }
+    button, select {
+      background: #333;
+      color: #ffdd57;
+      border: none;
+      padding: 8px 15px;
+      margin: 5px;
+      font-size: 1em;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+    button:hover, select:hover {
+      background: #555;
+    }
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 100px);
+      grid-template-rows: repeat(3, 100px);
+      gap: 10px;
+      justify-content: center;
+      margin: auto;
+    }
+    .cell {
+      background: #222;
+      border-radius: 10px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 2.5em;
+      font-weight: bold;
+      color: #ff57c1;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+    .cell:hover {
+      background: #444;
+    }
+    .cell.taken {
+      pointer-events: none;
+    }
+    .status {
+      margin-top: 10px;
+      font-size: 1.2em;
+    }
+    .scoreboard {
+      margin-top: 15px;
+      font-size: 1.1em;
+      color: #ffdd57;
+    }
+    .winner {
+      background: #28a745 !important;
+      color: #fff !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Tic Tac Toe</h1>
+    <div class="buttons">
+      <button onclick="setMode('pvp')">Player vs Player</button>
+      <button onclick="setMode('pvc')">Player vs Computer</button>
+      <select id="difficulty" onchange="setDifficulty(this.value)" style="display:none;">
+        <option value="easy">Easy</option>
+        <option value="medium">Medium</option>
+        <option value="hard">Hard</option>
+      </select>
+      <button onclick="resetGame()">Reset</button>
+    </div>
+    <div>
+      <label>Choose Symbol:</label>
+      <select id="symbolChoice" onchange="setPlayerSymbol(this.value)">
+        <option value="X">X</option>
+        <option value="O">O</option>
+      </select>
+    </div>
+    <div class="board" id="board"></div>
+    <div class="status" id="status">Turn: X</div>
+    <div class="scoreboard" id="scoreboard">X Wins: 0 | O Wins: 0 | Draws: 0</div>
+  </div>
+
+  <script>
+    const boardElement = document.getElementById("board");
+    const statusElement = document.getElementById("status");
+    const scoreboardElement = document.getElementById("scoreboard");
+    const difficultySelect = document.getElementById("difficulty");
+
+    let board = Array(9).fill("");
+    let currentPlayer = "X";
+    let gameActive = true;
+    let mode = "pvp"; 
+    let difficulty = "easy";
+    let playerSymbol = "X";
+    let computerSymbol = "O";
+
+    // Separate scoreboards
+    let scoresPVP = { X: 0, O: 0, Draws: 0 };
+    let scoresPVC = { Player: 0, Computer: 0, Draws: 0 };
+
+    function setMode(selectedMode) {
+      mode = selectedMode;
+      if (mode === "pvp") {
+        scoresPVP = { X: 0, O: 0, Draws: 0 }; // reset PvP
+      } else {
+        scoresPVC = { Player: 0, Computer: 0, Draws: 0 }; // reset PvC
+      }
+      difficultySelect.style.display = (mode === "pvc") ? "inline-block" : "none";
+      resetGame();
+      updateScoreboard();
+    }
+
+    function setDifficulty(level) {
+      difficulty = level;
+    }
+
+    function setPlayerSymbol(symbol) {
+      playerSymbol = symbol;
+      computerSymbol = (symbol === "X") ? "O" : "X";
+      resetGame();
+    }
+
+    function createBoard() {
+      boardElement.innerHTML = "";
+      board.forEach((cell, index) => {
+        const cellElement = document.createElement("div");
+        cellElement.classList.add("cell");
+        cellElement.addEventListener("click", () => handleClick(index));
+        cellElement.textContent = cell;
+        if (cell !== "") {
+          cellElement.classList.add("taken");
+        }
+        boardElement.appendChild(cellElement);
+      });
+    }
+
+    function handleClick(index) {
+      if (board[index] !== "" || !gameActive) return;
+      board[index] = currentPlayer;
+      checkResult();
+      currentPlayer = currentPlayer === "X" ? "O" : "X";
+      createBoard();
+      if (gameActive) {
+        statusElement.textContent = "Turn: " + currentPlayer;
+      }
+      if (mode === "pvc" && currentPlayer === computerSymbol && gameActive) {
+        setTimeout(computerMove, 500);
+      }
+    }
+
+    function computerMove() {
+      let move;
+      if (difficulty === "easy") {
+        let available = board.map((v, i) => (v === "" ? i : null)).filter(v => v !== null);
+        move = available[Math.floor(Math.random() * available.length)];
+      } else if (difficulty === "medium") {
+        move = findBestMoveMedium();
+      } else {
+        move = findBestMoveHard();
+      }
+      board[move] = computerSymbol;
+      checkResult();
+      currentPlayer = playerSymbol;
+      createBoard();
+      if (gameActive) {
+        statusElement.textContent = "Turn: " + currentPlayer;
+      }
+    }
+
+    function findBestMoveMedium() {
+      // Try to win
+      for (let i=0;i<9;i++) {
+        if (board[i] === "") {
+          board[i] = computerSymbol;
+          if (checkWin(computerSymbol)) {
+            board[i] = "";
+            return i;
+          }
+          board[i] = "";
+        }
+      }
+      // Block player
+      for (let i=0;i<9;i++) {
+        if (board[i] === "") {
+          board[i] = playerSymbol;
+          if (checkWin(playerSymbol)) {
+            board[i] = "";
+            return i;
+          }
+          board[i] = "";
+        }
+      }
+      // Else random
+      let available = board.map((v,i)=>(v===""?i:null)).filter(v=>v!==null);
+      return available[Math.floor(Math.random()*available.length)];
+    }
+
+    function findBestMoveHard() {
+      return minimax(board, computerSymbol).index;
+    }
+
+    function minimax(newBoard, player) {
+      let availSpots = newBoard.map((v, i) => (v === "" ? i : null)).filter(v => v !== null);
+      if (checkWin(playerSymbol, newBoard)) return { score: -10 };
+      if (checkWin(computerSymbol, newBoard)) return { score: 10 };
+      if (availSpots.length === 0) return { score: 0 };
+
+      let moves = [];
+      for (let i=0;i<availSpots.length;i++) {
+        let move = {};
+        move.index = availSpots[i];
+        newBoard[availSpots[i]] = player;
+
+        if (player === computerSymbol) {
+          let result = minimax(newBoard, playerSymbol);
+          move.score = result.score;
+        } else {
+          let result = minimax(newBoard, computerSymbol);
+          move.score = result.score;
+        }
+
+        newBoard[availSpots[i]] = "";
+        moves.push(move);
+      }
+
+      let bestMove;
+      if (player === computerSymbol) {
+        let bestScore = -10000;
+        for (let i=0;i<moves.length;i++) {
+          if (moves[i].score > bestScore) {
+            bestScore = moves[i].score;
+            bestMove = i;
+          }
+        }
+      } else {
+        let bestScore = 10000;
+        for (let i=0;i<moves.length;i++) {
+          if (moves[i].score < bestScore) {
+            bestScore = moves[i].score;
+            bestMove = i;
+          }
+        }
+      }
+      return moves[bestMove];
+    }
+
+    function checkWin(symbol, customBoard = board) {
+      const winConditions = [
+        [0,1,2],[3,4,5],[6,7,8],
+        [0,3,6],[1,4,7],[2,5,8],
+        [0,4,8],[2,4,6]
+      ];
+      return winConditions.some(condition => 
+        customBoard[condition[0]] === symbol &&
+        customBoard[condition[1]] === symbol &&
+        customBoard[condition[2]] === symbol
+      );
+    }
+
+    function checkResult() {
+      const winConditions = [
+        [0,1,2],[3,4,5],[6,7,8],
+        [0,3,6],[1,4,7],[2,5,8],
+        [0,4,8],[2,4,6]
+      ];
+      for (const condition of winConditions) {
+        const [a,b,c] = condition;
+        if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+          statusElement.textContent = board[a] + " Wins!";
+          document.querySelectorAll(".cell")[a].classList.add("winner");
+          document.querySelectorAll(".cell")[b].classList.add("winner");
+          document.querySelectorAll(".cell")[c].classList.add("winner");
+
+          if (mode === "pvp") {
+            scoresPVP[board[a]]++;
+          } else {
+            if (board[a] === playerSymbol) {
+              scoresPVC.Player++;
+            } else {
+              scoresPVC.Computer++;
+            }
+          }
+          updateScoreboard();
+          gameActive = false;
+          return;
+        }
+      }
+      if (!board.includes("")) {
+        statusElement.textContent = "It's a Draw!";
+        if (mode === "pvp") {
+          scoresPVP.Draws++;
+        } else {
+          scoresPVC.Draws++;
+        }
+        updateScoreboard();
+        gameActive = false;
+      }
+    }
+
+    function updateScoreboard() {
+      if (mode === "pvp") {
+        scoreboardElement.textContent = `X Wins: ${scoresPVP.X} | O Wins: ${scoresPVP.O} | Draws: ${scoresPVP.Draws}`;
+      } else {
+        scoreboardElement.textContent = `Player Wins: ${scoresPVC.Player} | Computer Wins: ${scoresPVC.Computer} | Draws: ${scoresPVC.Draws}`;
+      }
+    }
+
+    function resetGame() {
+      board = Array(9).fill("");
+      currentPlayer = "X";
+      gameActive = true;
+      createBoard();
+      statusElement.textContent = "Turn: " + currentPlayer;
+    }
+
+    createBoard();
+    updateScoreboard();
+  </script>
+</body>
+</html>
